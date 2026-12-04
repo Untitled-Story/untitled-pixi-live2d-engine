@@ -22,6 +22,10 @@ export class WebGPUBackend implements RenderBackend {
     this.gpu.render(source.matrix, frame.textures, frame.opacity, source.color)
   }
 
+  commandsFinished(): Promise<void> {
+    return this.renderer.encoder.commandFinished
+  }
+
   destroy(): void {
     this.release()
   }

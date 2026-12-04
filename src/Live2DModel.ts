@@ -10,8 +10,8 @@ import { Live2DFactory } from '@/factory/Live2DFactory'
 import type { Live2DTextureSourceOptions } from '@/factory/texture'
 import { getTextureLODFilter, getTextureLODPlan } from '@/factory/texture-lod'
 import type { RenderBackend } from '@/rendering/RenderBackend'
-import { WebGPUBackend } from '@/rendering/webgpu/WebGPUBackend'
-import type { GlRenderingContext, InstructionSet, RenderLayer, Renderer, Ticker } from 'pixi.js'
+import { createRenderBackend } from '@/rendering/createRenderBackend'
+import type { InstructionSet, RenderLayer, Renderer, Ticker } from 'pixi.js'
 import {
   Bounds,
   CanvasSource,
@@ -21,9 +21,7 @@ import {
   Matrix,
   ObservablePoint,
   Point,
-  Texture,
-  WebGLRenderer,
-  WebGPURenderer
+  Texture
 } from 'pixi.js'
 import { Automator, type AutomatorOptions } from './Automator'
 import { Live2DTransform } from './Live2DTransform'
@@ -93,7 +91,6 @@ type Live2DPrepareInstruction = {
 type Live2DInstruction = Live2DModel | Live2DPrepareInstruction
 
 let live2DPluginFallbackWarned = false
-let webGPUExperimentalWarned = false
 
 /**
  * Internal PixiJS render pipe for Live2D models.
@@ -474,14 +471,9 @@ export class Live2DModel<IM extends InternalModel = InternalModel> extends Conta
    * Filter pipes collect their framebuffer bounds before the Live2D render pipe runs,
    * so waiting until `renderLive2D()` is too late for animated vertices.
    */
-  private prepareForRender(renderer: Renderer): void {
+  private prepareForRender(): void {
     if (!this.internalModel) {
       return
-    }
-
-    // Cubism 2 `update()` needs a bound WebGL context.
-    if (renderer instanceof WebGLRenderer) {
-      this.ensureWebGLContext(renderer)
     }
 
     const frameDelta = this.deltaTime
@@ -492,36 +484,6 @@ export class Live2DModel<IM extends InternalModel = InternalModel> extends Conta
     }
 
     this.updateDrawableBounds()
-  }
-
-  /**
-   * An ID of Gl context that syncs with `renderer.CONTEXT_UID`. Used to check if the GL context has changed.
-   * @protected
-   * @type {number}
-   */
-
-  protected gl: GlRenderingContext | null = null
-
-  /**
-   * Whether textures must be re-uploaded because the GL context was (re)bound
-   * since the last `renderLive2D()`.
-   */
-  private textureUploadPending = false
-
-  /**
-   * Binds the renderer's GL context to the internal model if it changed.
-   * Shared by `prepareForRender()` and `renderLive2D()`, whichever runs first.
-   */
-  private ensureWebGLContext(renderer: WebGLRenderer): void {
-    if (this.gl === renderer.gl) {
-      return
-    }
-
-    this.gl = renderer.gl
-
-    this.internalModel.updateWebGLContext(renderer.gl, this.generateUID())
-
-    this.textureUploadPending = true
   }
 
   /**
@@ -541,11 +503,6 @@ export class Live2DModel<IM extends InternalModel = InternalModel> extends Conta
    * @type {Automator}
    */
   automator: Automator
-
-  currentGlId: number = 0
-  private generateUID(): number {
-    return ++this.currentGlId
-  }
 
   /**
    * Creates a new Live2DModel instance.
@@ -614,7 +571,7 @@ export class Live2DModel<IM extends InternalModel = InternalModel> extends Conta
 
     if (effects) {
       if (effects.length) {
-        renderPipes.live2d!.addPrepare(() => this.prepareForRender(renderer), instructionSet)
+        renderPipes.live2d!.addPrepare(() => this.prepareForRender(), instructionSet)
       }
 
       for (let i = 0; i < effects.length; i++) {
@@ -1087,132 +1044,12 @@ export class Live2DModel<IM extends InternalModel = InternalModel> extends Conta
     this.textureLODFailures.length = 0
   }
 
-  private uploadTextureForRender(
-    renderer: WebGLRenderer,
-    texture: Texture,
-    shouldUpdateTexture: boolean
-  ): void {
-    // getGlSource() cannot be used here, as it will trigger PixiJS's material upload
-    // before Cubism's expected UNPACK_FLIP_Y state is applied.
-    const hasGlSource = Boolean(texture.source._gpuData[renderer.uid])
-
-    if (shouldUpdateTexture || !hasGlSource) {
-      renderer.gl.pixelStorei(
-        WebGLRenderingContext.UNPACK_FLIP_Y_WEBGL,
-        this.internalModel.textureFlipY
-      )
-
-      renderer.texture.bind(texture, 0)
-    }
-  }
-
   /**
    * Renders the Live2DModel to the renderer.
    * @param renderer - The PixiJS Renderer instance.
    */
   renderLive2D = (renderer: Renderer) => {
-    if (renderer instanceof WebGPURenderer) {
-      if (!webGPUExperimentalWarned) {
-        webGPUExperimentalWarned = true
-        console.warn(
-          '[untitled-pixi-live2d-engine] WebGPU rendering is experimental and may change in minor releases.'
-        )
-      }
-      this.renderWebGPU(renderer)
-      return
-    }
-    if (!(renderer instanceof WebGLRenderer)) {
-      throw new Error(`Renderer is not supported`)
-    }
-    renderer.geometry.resetState()
-    renderer.shader.resetState()
-    renderer.texture.resetState()
-
-    this.ensureWebGLContext(renderer)
-
-    const shouldUpdateTexture = this.textureUploadPending
-    this.textureUploadPending = false
-
-    const { projectionMatrix, offset, worldTransformMatrix } =
-      renderer.globalUniforms.globalUniformData
-    const adjustedWorld = tempWorldMatrix.copyFrom(worldTransformMatrix).append(this.groupTransform)
-    const effectiveScale = getMatrixMaxScale(adjustedWorld) * renderer.resolution
-
-    for (let i = 0; i < this.textures.length; i++) {
-      const originalTexture = this.textures[i]!
-      let texture = this.resolveTextureForRender(i, originalTexture, effectiveScale)
-
-      try {
-        this.uploadTextureForRender(renderer, texture, shouldUpdateTexture)
-      } catch {
-        if (texture === originalTexture) {
-          throw new Error('Failed to upload Live2D texture.')
-        }
-
-        const state = this.textureLODStates[i]
-
-        if (state?.texture === texture) {
-          this.markTextureLODFailure(i, originalTexture, state.level)
-          this.destroyTextureLODState(i)
-        }
-
-        texture = originalTexture
-        this.uploadTextureForRender(renderer, texture, shouldUpdateTexture)
-      }
-
-      this.internalModel.bindTexture(i, renderer.texture.getGlSource(texture.source).texture)
-    }
-
-    const viewport = renderer.renderTarget.viewport
-    const renderTarget = renderer.renderTarget.renderTarget
-    let viewportY = viewport.y
-
-    if (renderTarget?.isRoot) {
-      const pixelHeight = renderTarget.colorTexture.source.pixelHeight
-      viewportY = pixelHeight - viewport.height - viewport.y
-    }
-
-    this.internalModel.viewport = [viewport.x, viewportY, viewport.width, viewport.height]
-
-    const frameDelta = this.deltaTime
-    this.deltaTime = 0
-
-    if (frameDelta) {
-      this.internalModel.update(frameDelta, this.elapsedTime)
-    }
-
-    adjustedWorld.tx -= offset?.x ?? 0
-    adjustedWorld.ty -= offset?.y ?? 0
-
-    const internalTransform = tempMatrix.copyFrom(projectionMatrix).append(adjustedWorld)
-
-    this.internalModel.updateTransform(internalTransform)
-    this.internalModel.draw(renderer.gl)
-
-    if (this._boundsRetryAfterDraw) {
-      this.updateDrawableBounds(true)
-    }
-
-    renderer.state.resetState()
-    renderer.texture.resetState()
-
-    // Restore Pixi's cached clear color so subsequent clears use the expected background.
-    const clearColor = renderer.renderTarget?.defaultClearColor
-    const clearColorCache = (
-      renderer.renderTarget as unknown as { adaptor?: { _clearColorCache?: number[] } }
-    )?.adaptor?._clearColorCache
-    if (clearColor) {
-      renderer.gl.clearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3])
-      if (clearColorCache) {
-        clearColorCache[0] = clearColor[0]
-        clearColorCache[1] = clearColor[1]
-        clearColorCache[2] = clearColor[2]
-        clearColorCache[3] = clearColor[3]
-      }
-    }
-  }
-
-  private renderWebGPU(renderer: WebGPURenderer): void {
+    const backend = this.getBackend(renderer)
     const { projectionMatrix, offset, worldTransformMatrix, worldColor } =
       renderer.globalUniforms.globalUniformData
     const adjustedWorld = tempWorldMatrix.copyFrom(worldTransformMatrix).append(this.groupTransform)
@@ -1220,33 +1057,73 @@ export class Live2DModel<IM extends InternalModel = InternalModel> extends Conta
     const textures = this.textures.map((texture, i) =>
       this.resolveTextureForRender(i, texture, effectiveScale)
     )
-    if (textures.some((texture, i) => this.textureLODStates[i]?.texture === texture)) {
-      const submitted = renderer.encoder.commandFinished
-      if (!this.textureLODSubmissions.has(submitted)) {
-        this.textureLODSubmissions.add(submitted)
-        void submitted.then(() => this.textureLODSubmissions.delete(submitted))
+
+    const commandsFinished = backend.commandsFinished?.()
+    if (
+      commandsFinished &&
+      textures.some((texture, i) => this.textureLODStates[i]?.texture === texture)
+    ) {
+      // A deferred GPU command may still reference an LOD texture, so keep it alive until then.
+      if (!this.textureLODSubmissions.has(commandsFinished)) {
+        this.textureLODSubmissions.add(commandsFinished)
+        void commandsFinished.then(() => this.textureLODSubmissions.delete(commandsFinished))
       }
     }
+
     const frameDelta = this.deltaTime
     this.deltaTime = 0
+
     if (frameDelta) {
       this.internalModel.update(frameDelta, this.elapsedTime)
     }
+
     adjustedWorld.tx -= offset?.x ?? 0
     adjustedWorld.ty -= offset?.y ?? 0
+
     this.internalModel.updateTransform(tempMatrix.copyFrom(projectionMatrix).append(adjustedWorld))
-    const globalAlpha = (worldColor >>> 24) / 255
-    let backend = this.backends.get(renderer)
-    if (!backend) {
-      backend = new WebGPUBackend(renderer)
-      this.backends.set(renderer, backend)
-    }
+
     backend.render({
       runtime: this.internalModel,
       textures,
-      opacity: this.groupAlpha * globalAlpha
+      opacity: this.groupAlpha * ((worldColor >>> 24) / 255),
+      recoverTexture: (index, failed) => this.recoverTextureUpload(index, failed)
     })
-    if (this._boundsRetryAfterDraw) this.updateDrawableBounds(true)
+
+    if (this._boundsRetryAfterDraw) {
+      this.updateDrawableBounds(true)
+    }
+  }
+
+  private getBackend(renderer: Renderer): RenderBackend {
+    let backend = this.backends.get(renderer)
+
+    if (!backend) {
+      backend = createRenderBackend(renderer)
+      this.backends.set(renderer, backend)
+    }
+
+    return backend
+  }
+
+  /**
+   * Drops a level of detail whose upload failed and returns the original texture to use instead.
+   * @returns `undefined` when the failed texture was already the original.
+   */
+  private recoverTextureUpload(index: number, failed: Texture): Texture | undefined {
+    const original = this.textures[index]!
+
+    if (failed === original) {
+      return undefined
+    }
+
+    const state = this.textureLODStates[index]
+
+    if (state?.texture === failed) {
+      this.markTextureLODFailure(index, original, state.level)
+      this.destroyTextureLODState(index)
+    }
+
+    return original
   }
 
   /**

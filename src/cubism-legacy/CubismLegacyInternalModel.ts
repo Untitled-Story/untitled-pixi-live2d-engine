@@ -180,7 +180,7 @@ export class CubismLegacyInternalModel extends InternalModel {
     return layout
   }
 
-  updateWebGLContext(gl: WebGLRenderingContext, glContextID: number): void {
+  protected updateWebGLContext(gl: WebGLRenderingContext, glContextID: number): void {
     const drawParamWebGL = this.coreModel.drawParamWebGL
 
     drawParamWebGL.firstDraw = true

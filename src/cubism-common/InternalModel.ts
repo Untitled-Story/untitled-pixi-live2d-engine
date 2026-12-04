@@ -4,7 +4,7 @@ import type { MotionManager, MotionManagerOptions } from '@/cubism-common/Motion
 import type { ParallelMotionManager } from '@/cubism-common/ParallelMotionManager'
 import type { CommonLayout } from '@/cubism-common/layout'
 import { setupLayoutMatrix } from '@/cubism-common/layout'
-import type { DrawSource, DrawSourceProvider } from '@/rendering/RenderBackend'
+import type { DrawSource, Drawable } from '@/rendering/RenderBackend'
 import { EventEmitter, Matrix } from 'pixi.js'
 import type { Mutable } from '@/types/helpers'
 import type { CubismMotion } from '@cubism/motion/cubismmotion'
@@ -109,7 +109,7 @@ const tempBounds: Bounds = { x: 0, y: 0, width: 0, height: 0 }
  * A wrapper that manages the states of a Live2D core model, and delegates all operations to it.
  * @emits {@link InternalModelEvents}
  */
-export abstract class InternalModel extends EventEmitter implements DrawSourceProvider {
+export abstract class InternalModel extends EventEmitter implements Drawable {
   /**
    * The managed Live2D core model.
    */
@@ -174,6 +174,9 @@ export abstract class InternalModel extends EventEmitter implements DrawSourcePr
    * WebGL viewport when drawing the model. The format is `[x, y, width, height]`.
    */
   viewport: [number, number, number, number] = [0, 0, 0, 0]
+
+  private glContext: WebGLRenderingContext | null = null
+  private glContextID = 0
 
   /**
    * Flags this instance has been destroyed.
@@ -412,11 +415,27 @@ export abstract class InternalModel extends EventEmitter implements DrawSourcePr
   abstract getDrawableVertices(index: number | string): Float32Array
 
   /**
+   * Binds a WebGL context to this model if it is not bound yet.
+   * @param gl - WebGL context.
+   * @returns Whether the context changed.
+   */
+  bindWebGLContext(gl: WebGLRenderingContext): boolean {
+    if (this.glContext === gl) {
+      return false
+    }
+
+    this.glContext = gl
+    this.updateWebGLContext(gl, ++this.glContextID)
+
+    return true
+  }
+
+  /**
    * Updates WebGL context bound to this model.
    * @param gl - WebGL context.
    * @param glContextID - Unique ID for given WebGL context.
    */
-  abstract updateWebGLContext(gl: WebGLRenderingContext, glContextID: number): void
+  protected abstract updateWebGLContext(gl: WebGLRenderingContext, glContextID: number): void
 
   /**
    * Binds a texture to the model. The index must be the same as that of this texture

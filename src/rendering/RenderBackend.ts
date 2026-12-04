@@ -41,15 +41,40 @@ export interface DrawSourceProvider {
   getDrawSource(offscreen: boolean): DrawSource
 }
 
+/** What the WebGL backend drives on a model runtime. */
+export interface WebGLDrawable {
+  /** Whether `UNPACK_FLIP_Y_WEBGL` must be enabled when uploading the model's textures. */
+  readonly textureFlipY: boolean
+  /** WebGL viewport as `[x, y, width, height]`. Set before `draw()`. */
+  viewport: [number, number, number, number]
+  /**
+   * Binds a WebGL context to the model.
+   * @returns Whether the context changed, in which case textures must be uploaded again.
+   */
+  bindWebGLContext(gl: WebGLRenderingContext): boolean
+  bindTexture(index: number, texture: WebGLTexture): void
+  draw(gl: WebGLRenderingContext): void
+}
+
+/** A model runtime that any backend can draw. */
+export type Drawable = DrawSourceProvider & WebGLDrawable
+
 export interface FrameContext {
-  runtime: DrawSourceProvider
+  runtime: Drawable
   /** Textures selected for this frame, indexed like the model's texture list. */
   textures: Texture[]
   opacity: number
+  /**
+   * Called when a texture cannot be uploaded.
+   * @returns The texture to use instead, or `undefined` when there is none.
+   */
+  recoverTexture?(index: number, failed: Texture): Texture | undefined
 }
 
 /** Draws a model on one Pixi renderer. */
 export interface RenderBackend {
   render(frame: FrameContext): void
+  /** Resolves when the GPU has finished the commands recorded so far, if the backend defers them. */
+  commandsFinished?(): Promise<void>
   destroy(): void
 }

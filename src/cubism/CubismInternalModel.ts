@@ -356,7 +356,7 @@ export class CubismInternalModel extends InternalModel {
       .translate(this.originalWidth / 2, this.originalHeight / 2)
   }
 
-  updateWebGLContext(gl: WebGLRenderingContext, _glContextID: number): void {
+  protected updateWebGLContext(gl: WebGLRenderingContext, _glContextID: number): void {
     // reset resources that were bound to previous WebGL context
     this.renderer._bufferData = {
       vertex: null as unknown as WebGLBuffer,
