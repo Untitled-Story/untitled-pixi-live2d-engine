@@ -2,6 +2,7 @@
 
 ![NPM Version](https://img.shields.io/npm/v/untitled-pixi-live2d-engine?style=flat-square&label=version)
 ![NPM Downloads](https://img.shields.io/npm/dm/untitled-pixi-live2d-engine?style=flat-square&label=downloads)
+![jsDelivr Hits](https://img.shields.io/jsdelivr/npm/hm/untitled-pixi-live2d-engine?style=flat-square&label=jsDelivr)
 ![Cubism version](https://img.shields.io/badge/Cubism-2/3/4/5-ff69b4?style=flat-square)
 ![PixiJS](https://img.shields.io/badge/PixiJS-v8-e72264?style=flat-square)
 ![License](https://img.shields.io/npm/l/untitled-pixi-live2d-engine?style=flat-square)
