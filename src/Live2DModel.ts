@@ -469,9 +469,14 @@ export class Live2DModel<IM extends InternalModel = InternalModel> extends Conta
    * Filter pipes collect their framebuffer bounds before the Live2D render pipe runs,
    * so waiting until `renderLive2D()` is too late for animated vertices.
    */
-  private prepareForRender(): void {
+  private prepareForRender(renderer: Renderer): void {
     if (!this.internalModel) {
       return
+    }
+
+    // Cubism 2 `update()` needs a bound WebGL context.
+    if (renderer instanceof WebGLRenderer) {
+      this.ensureWebGLContext(renderer)
     }
 
     const frameDelta = this.deltaTime
@@ -491,6 +496,28 @@ export class Live2DModel<IM extends InternalModel = InternalModel> extends Conta
    */
 
   protected gl: GlRenderingContext | null = null
+
+  /**
+   * Whether textures must be re-uploaded because the GL context was (re)bound
+   * since the last `renderLive2D()`.
+   */
+  private textureUploadPending = false
+
+  /**
+   * Binds the renderer's GL context to the internal model if it changed.
+   * Shared by `prepareForRender()` and `renderLive2D()`, whichever runs first.
+   */
+  private ensureWebGLContext(renderer: WebGLRenderer): void {
+    if (this.gl === renderer.gl) {
+      return
+    }
+
+    this.gl = renderer.gl
+
+    this.internalModel.updateWebGLContext(renderer.gl, this.generateUID())
+
+    this.textureUploadPending = true
+  }
 
   /**
    * Elapsed time in milliseconds since created.
@@ -582,7 +609,7 @@ export class Live2DModel<IM extends InternalModel = InternalModel> extends Conta
 
     if (effects) {
       if (effects.length) {
-        renderPipes.live2d!.addPrepare(() => this.prepareForRender(), instructionSet)
+        renderPipes.live2d!.addPrepare(() => this.prepareForRender(renderer), instructionSet)
       }
 
       for (let i = 0; i < effects.length; i++) {
@@ -1096,15 +1123,10 @@ export class Live2DModel<IM extends InternalModel = InternalModel> extends Conta
     renderer.shader.resetState()
     renderer.texture.resetState()
 
-    let shouldUpdateTexture = false
+    this.ensureWebGLContext(renderer)
 
-    if (this.gl !== renderer.gl) {
-      this.gl = renderer.gl
-
-      this.internalModel.updateWebGLContext(renderer.gl, this.generateUID())
-
-      shouldUpdateTexture = true
-    }
+    const shouldUpdateTexture = this.textureUploadPending
+    this.textureUploadPending = false
 
     const { projectionMatrix, offset, worldTransformMatrix } =
       renderer.globalUniforms.globalUniformData
