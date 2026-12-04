@@ -1,9 +1,10 @@
 # untitled-pixi-live2d-engine
 
 ![NPM Version](https://img.shields.io/npm/v/untitled-pixi-live2d-engine?style=flat-square&label=version)
+![NPM Downloads](https://img.shields.io/npm/dm/untitled-pixi-live2d-engine?style=flat-square&label=downloads)
 ![Cubism version](https://img.shields.io/badge/Cubism-2/3/4/5-ff69b4?style=flat-square)
 ![PixiJS](https://img.shields.io/badge/PixiJS-v8-e72264?style=flat-square)
-![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square)
+![License](https://img.shields.io/npm/l/untitled-pixi-live2d-engine?style=flat-square)
 
 [**English**](README.md) | **简体中文 (当前)** | [**日本語**](README-JA.md)
 
@@ -233,6 +234,20 @@ model.expression('id')
 ```ts
 configureCubismSDK({ memorySizeMB: 32 })
 ```
+
+## 谁在使用 untitled-pixi-live2d-engine
+
+- [LingChat](https://github.com/SlimeBoyOwO/LingChat) — AI 驱动的 Galgame 风格聊天，角色带有丰富的 Live2D 表情
+- [VCPChat](https://github.com/lioensky/VCPChat) — AI 聊天桌面客户端，带 Live2D 桌宠
+- [xiaokeai](https://github.com/liupig/xiaokeai) — 开源的 AI 陪伴应用和透明桌宠
+- [SullyOS](https://github.com/qegj567-cloud/SullyOS) — 运行在浏览器里的虚拟手机系统，可以和 AI 角色互动
+- [plugin-live2d](https://github.com/LIlGG/plugin-live2d) — 适用于 Halo 站点的 Live2D 看板娘插件
+- [ZViewer](https://github.com/Zero-wyc/ZViewer) — 多人同步观影平台，带共享的 Live2D 角色层
+- [MySekaiStoryteller](https://github.com/Untitled-Story/MySekaiStoryteller) — Project SEKAI 风格的 Live2D 剧情阅读工具
+- [Pixi'VN](https://pixi-vn.com) — 视觉小说引擎，通过 [`@drincs/pixi-vn-live2d`](https://github.com/DRincs-Productions/pixi-vn-live2d) 支持 Live2D
+
+想加入这个列表，请提交 issue 或 pull request。
+如需从列表中移除，请提交 issue。
 
 ## 许可证
 

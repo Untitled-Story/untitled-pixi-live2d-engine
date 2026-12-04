@@ -1,9 +1,10 @@
 # untitled-pixi-live2d-engine
 
 ![NPM Version](https://img.shields.io/npm/v/untitled-pixi-live2d-engine?style=flat-square&label=version)
+![NPM Downloads](https://img.shields.io/npm/dm/untitled-pixi-live2d-engine?style=flat-square&label=downloads)
 ![Cubism version](https://img.shields.io/badge/Cubism-2/3/4/5-ff69b4?style=flat-square)
 ![PixiJS](https://img.shields.io/badge/PixiJS-v8-e72264?style=flat-square)
-![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square)
+![License](https://img.shields.io/npm/l/untitled-pixi-live2d-engine?style=flat-square)
 
 **English (Current)** | [**简体中文**](README-ZH.md) | [**日本語**](README-JA.md)
 
@@ -232,6 +233,20 @@ When using the Cubism Modern runtime, this is usually caused by insufficient wor
 ```ts
 configureCubismSDK({ memorySizeMB: 32 })
 ```
+
+## Who is using untitled-pixi-live2d-engine
+
+- [LingChat](https://github.com/SlimeBoyOwO/LingChat) — AI-driven galgame-style chat with expressive Live2D characters
+- [VCPChat](https://github.com/lioensky/VCPChat) — AI chat desktop client with a Live2D desk pet
+- [xiaokeai](https://github.com/liupig/xiaokeai) — open-source AI companion and transparent desktop pet
+- [SullyOS](https://github.com/qegj567-cloud/SullyOS) — a virtual phone system in the browser for chatting with AI characters
+- [plugin-live2d](https://github.com/LIlGG/plugin-live2d) — Live2D mascot plugin for Halo sites
+- [ZViewer](https://github.com/Zero-wyc/ZViewer) — watch-together platform with a shared Live2D character layer
+- [MySekaiStoryteller](https://github.com/Untitled-Story/MySekaiStoryteller) — Project SEKAI-style Live2D story reading tool
+- [Pixi'VN](https://pixi-vn.com) — visual novel engine, with Live2D support through [`@drincs/pixi-vn-live2d`](https://github.com/DRincs-Productions/pixi-vn-live2d)
+
+If you want to join in, open an issue or a pull request.
+To be removed from this list, open an issue.
 
 ## License
 
