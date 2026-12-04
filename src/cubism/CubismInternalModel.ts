@@ -19,8 +19,8 @@ import { CubismRenderer_WebGL } from '@cubism/rendering/cubismrenderer_webgl'
 import { CubismShaderManager_WebGL } from '@cubism/rendering/cubismshader_webgl'
 import type { CubismIdManager } from '@cubism/id/cubismidmanager'
 import type { CubismIdHandle } from '@cubism/id/cubismid'
-import { Matrix, type Texture, type WebGPURenderer } from 'pixi.js'
-import { WebGPULive2DRenderer } from '@/rendering/webgpu/WebGPULive2DRenderer'
+import { Matrix } from 'pixi.js'
+import type { DrawSource } from '@/rendering/RenderBackend'
 import type { Mutable } from '@/types/helpers'
 import { clamp } from '@/utils'
 
@@ -192,7 +192,7 @@ export class CubismInternalModel extends InternalModel {
   renderer = new CubismRenderer_WebGL(1, 1)
 
   private readonly gpuTransform = new Matrix()
-  private readonly gpuRenderers = new Map<WebGPURenderer, WebGPULive2DRenderer>()
+  private drawData?: CubismDrawData
 
   private readonly idManager: CubismIdManager
 
@@ -356,7 +356,7 @@ export class CubismInternalModel extends InternalModel {
       .translate(this.originalWidth / 2, this.originalHeight / 2)
   }
 
-  updateWebGLContext(gl: WebGLRenderingContext, _glContextID: number): void {
+  protected updateWebGLContext(gl: WebGLRenderingContext, _glContextID: number): void {
     // reset resources that were bound to previous WebGL context
     this.renderer._bufferData = {
       vertex: null as unknown as WebGLBuffer,
@@ -514,22 +514,17 @@ export class CubismInternalModel extends InternalModel {
     }
   }
 
-  drawWebGPU(renderer: WebGPURenderer, textures: Texture[], opacity: number): void {
-    let backend = this.gpuRenderers.get(renderer)
-    if (backend?.device !== renderer.gpu.device) {
-      if (backend) {
-        renderer.runners.destroy.remove(backend)
-        backend.destroy()
-      }
-      backend = new WebGPULive2DRenderer(renderer, new CubismDrawData(this.coreModel))
-      this.gpuRenderers.set(renderer, backend)
-      renderer.runners.destroy.add(backend)
-    }
+  getDrawSource(): DrawSource {
+    this.drawData ??= new CubismDrawData(this.coreModel)
     this.gpuTransform.copyFrom(this.drawingMatrix)
     // Cubism 3+ model coordinates use the opposite Y direction to Pixi.
     this.gpuTransform.c *= -1
     this.gpuTransform.d *= -1
-    backend.render(this.gpuTransform, textures, opacity, this.renderer.getModelColor())
+    return {
+      drawable: this.drawData,
+      matrix: this.gpuTransform,
+      color: this.renderer.getModelColor()
+    }
   }
 
   extendParallelMotionManager(managerCount: number) {
@@ -539,11 +534,7 @@ export class CubismInternalModel extends InternalModel {
   }
 
   destroy() {
-    for (const [renderer, backend] of this.gpuRenderers) {
-      if (!backend.destroyed) renderer.runners.destroy.remove(backend)
-      backend.destroy()
-    }
-    this.gpuRenderers.clear()
+    this.drawData = undefined
     super.destroy()
 
     this.renderer.release()

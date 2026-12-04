@@ -1,28 +1,7 @@
 import type { Matrix, Texture, WebGPURenderer } from 'pixi.js'
 import { alignedSize, blendState, maskKey, paddedIndices, type BlendMode } from './render-math'
+import type { DrawableModel } from '../RenderBackend'
 import { modelShader } from './shaders'
-
-type DrawableColor = { r: number; g: number; b: number; a: number }
-
-/** Geometry and per-frame values consumed by the shared Cubism GPU backend. */
-export interface DrawableModel {
-  getDrawableCount(): number
-  getDrawableMaskCounts(): Int32Array
-  getDrawableMasks(): Int32Array[]
-  getDrawableTextureIndex(index: number): number
-  getDrawableVertices(index: number): Float32Array
-  getDrawableVertexUvs(index: number): Float32Array
-  getDrawableVertexIndices(index: number): Uint16Array
-  getDrawableVertexIndexCount(index: number): number
-  getMultiplyColor(index: number): DrawableColor
-  getScreenColor(index: number): DrawableColor
-  getDrawableOpacity(index: number): number
-  getDrawableInvertedMaskBit(index: number): boolean
-  getDrawableBlendMode(index: number): number
-  getDrawableCulling(index: number): boolean
-  getDrawableRenderOrders(): Int32Array
-  getDrawableDynamicFlagIsVisible(index: number): boolean
-}
 
 type Mesh = {
   positions: GPUBuffer
