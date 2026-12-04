@@ -9,6 +9,8 @@ import type { Live2DFactoryOptions } from '@/factory/Live2DFactory'
 import { Live2DFactory } from '@/factory/Live2DFactory'
 import type { Live2DTextureSourceOptions } from '@/factory/texture'
 import { getTextureLODFilter, getTextureLODPlan } from '@/factory/texture-lod'
+import type { RenderBackend } from '@/rendering/RenderBackend'
+import { WebGPUBackend } from '@/rendering/webgpu/WebGPUBackend'
 import type { GlRenderingContext, InstructionSet, RenderLayer, Renderer, Ticker } from 'pixi.js'
 import {
   Bounds,
@@ -366,6 +368,9 @@ export class Live2DModel<IM extends InternalModel = InternalModel> extends Conta
   private readonly textureLODStates: (Live2DTextureLODState | undefined)[] = []
   private readonly textureLODFailures: (Live2DTextureLODFailures | undefined)[] = []
   private readonly textureLODSubmissions = new Set<Promise<void>>()
+
+  /** Render backends created for each renderer this model has been drawn on. */
+  private readonly backends = new Map<Renderer, RenderBackend>()
 
   /** @override
    * The Live2DTransform instance for this model.
@@ -1231,7 +1236,16 @@ export class Live2DModel<IM extends InternalModel = InternalModel> extends Conta
     adjustedWorld.ty -= offset?.y ?? 0
     this.internalModel.updateTransform(tempMatrix.copyFrom(projectionMatrix).append(adjustedWorld))
     const globalAlpha = (worldColor >>> 24) / 255
-    this.internalModel.drawWebGPU(renderer, textures, this.groupAlpha * globalAlpha)
+    let backend = this.backends.get(renderer)
+    if (!backend) {
+      backend = new WebGPUBackend(renderer)
+      this.backends.set(renderer, backend)
+    }
+    backend.render({
+      runtime: this.internalModel,
+      textures,
+      opacity: this.groupAlpha * globalAlpha
+    })
     if (this._boundsRetryAfterDraw) this.updateDrawableBounds(true)
   }
 
@@ -1257,6 +1271,8 @@ export class Live2DModel<IM extends InternalModel = InternalModel> extends Conta
     }
 
     this.automator.destroy()
+    this.backends.forEach((backend) => backend.destroy())
+    this.backends.clear()
     this.internalModel.destroy()
 
     super.destroy(options)

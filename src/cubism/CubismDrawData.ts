@@ -1,4 +1,4 @@
-import type { DrawableModel } from '@/rendering/webgpu/WebGPULive2DRenderer'
+import type { DrawableModel } from '@/rendering/RenderBackend'
 import type { CubismModel } from '@cubism/model/cubismmodel'
 
 /** Exposes a Cubism 3+ model through the drawable interface used by the WebGPU backend. */

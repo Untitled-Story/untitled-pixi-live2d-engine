@@ -1,4 +1,4 @@
-import type { DrawableModel } from '@/rendering/webgpu/WebGPULive2DRenderer'
+import type { DrawableModel } from '@/rendering/RenderBackend'
 
 interface LegacyDrawContext {
   _$IS: boolean[]
