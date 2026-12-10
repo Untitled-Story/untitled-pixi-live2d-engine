@@ -542,6 +542,11 @@ export class Live2DModel<IM extends InternalModel = InternalModel> extends Conta
    */
   automator: Automator
 
+  /**
+   * @deprecated No longer used. GL context ids are now unique across all models.
+   */
+  currentGlId: number = 0
+
   private generateUID(): number {
     return ++nextGlContextId
   }
