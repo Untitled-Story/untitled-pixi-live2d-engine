@@ -41,3 +41,8 @@
 - Assume no network access during tests/builds; run `npm run setup` beforehand.
 - Do not modify `Core/` or `cubism/` unless explicitly required.
 - Use provided helpers (e.g., `resolveURL`) to keep resource references consistent.
+
+## Compatibility & Deprecation
+
+- Breaking changes to the public API (including exported classes, public fields, and methods) may only be removed in a major version.
+- In minor and patch releases, mark such members with `@deprecated` instead of removing them, and keep them compiling.
