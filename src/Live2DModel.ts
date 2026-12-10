@@ -90,6 +90,11 @@ type Live2DPrepareInstruction = {
 
 type Live2DInstruction = Live2DModel | Live2DPrepareInstruction
 
+/**
+ * Cubism 2 keeps per-id GL state outside the model, so ids must be unique across all models.
+ */
+let nextGlContextId = 0
+
 let live2DPluginFallbackWarned = false
 let webGPUExperimentalWarned = false
 
@@ -537,9 +542,8 @@ export class Live2DModel<IM extends InternalModel = InternalModel> extends Conta
    */
   automator: Automator
 
-  currentGlId: number = 0
   private generateUID(): number {
-    return ++this.currentGlId
+    return ++nextGlContextId
   }
 
   /**
