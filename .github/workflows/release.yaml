@@ -66,5 +66,6 @@ jobs:
       - name: Move prerelease channel to stable release
         if: env.PRERELEASE != 'true'
         run: |
+          npm install -g npm@latest
           VERSION="$(node -p "require('./package.json').version")"
           npm dist-tag add "untitled-pixi-live2d-engine@${VERSION}" prerelease
